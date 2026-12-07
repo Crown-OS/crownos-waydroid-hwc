@@ -339,7 +339,7 @@ int task_window_mode::handle_layer(waydroid_hwc_composer_device_1 *pdev, hwc_lay
         close_fence(hwc_layer->acquireFenceFd);
         return 0;
     }
-    return show_layer(pdev, *target, hwc_layer, index, placement, plan.identity.role != task::layer_role::task);
+    return show_layer(pdev, *target, hwc_layer, index, placement, task::takes_own_input(plan.identity.role));
 }
 
 int task_window_mode::post_processing(waydroid_hwc_composer_device_1 *pdev, hwc_display_contents_1_t *) {

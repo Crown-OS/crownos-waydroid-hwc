@@ -32,4 +32,9 @@ struct layer_identity {
 /// What a SurfaceFlinger layer name says about where the layer belongs.
 layer_identity identify_layer(std::string_view name);
 
+/// True when the layer's own surface takes input. Task layers take input
+/// through the root surface of their window. Android does not let toasts
+/// take touches, so a tap on a toast goes to the task below it.
+bool takes_own_input(layer_role role);
+
 } // namespace task

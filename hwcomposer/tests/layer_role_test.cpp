@@ -46,3 +46,10 @@ TEST(LayerRole, EverythingElseIsIgnored) {
     EXPECT_EQ(identify_layer("com.example/ToastActivity#0").role, layer_role::other);
     EXPECT_EQ(identify_layer("ToastyApp#1").role, layer_role::other);
 }
+
+TEST(LayerRole, OnlyTheInputMethodTakesItsOwnInput) {
+    EXPECT_TRUE(task::takes_own_input(layer_role::input_method));
+    EXPECT_FALSE(task::takes_own_input(layer_role::toast));
+    EXPECT_FALSE(task::takes_own_input(layer_role::task));
+    EXPECT_FALSE(task::takes_own_input(layer_role::other));
+}

@@ -80,4 +80,8 @@ layer_identity identify_layer(std::string_view name) {
     return identity;
 }
 
+bool takes_own_input(layer_role role) {
+    return role == layer_role::input_method;
+}
+
 } // namespace task
