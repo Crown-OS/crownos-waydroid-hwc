@@ -16,32 +16,36 @@ LOCK_FILE=$(cd "$(dirname "$0")" && pwd)/sources.lock
 
 mkdir -p "$AOSP_DIR"
 
-# fetch <dir> <url> <ref> [sparse dir...]
+# fetch <dir> <url> <ref> [sparse dir...]: checks out the revision that
+# sources.lock pins for <dir>. Branch heads move, so the clone fetches that
+# revision itself, not the head of <ref>; <ref> is used only for a source
+# that sources.lock does not pin. A checkout that moves to a new revision
+# loses its Waydroid patches, and apply_patches applies them again.
 fetch() {
-    local dir=$AOSP_DIR/$1 url=$2 ref=$3
+    local name=$1 url=$2 ref=$3
+    local dir=$AOSP_DIR/$name
     shift 3
+    local filter_args=()
+    if (($#)); then
+        filter_args=(--filter=blob:none)
+    fi
     if [[ ! -d $dir/.git ]]; then
-        local sparse_args=()
+        git init -q "$dir"
+        git -C "$dir" remote add origin "$url"
         if (($#)); then
-            sparse_args=(--filter=blob:none --sparse)
+            git -C "$dir" sparse-checkout set "$@"
         fi
-        git -c advice.detachedHead=false clone -q --depth 1 "${sparse_args[@]}" -b "$ref" "$url" "$dir"
+    fi
+    local revision current
+    revision=$(awk -v n="$name" '$1 == n {print $2}' "$LOCK_FILE")
+    current=$(git -C "$dir" rev-parse -q --verify HEAD || true)
+    if [[ -z $current || (-n $revision && $current != "$revision") ]]; then
+        git -C "$dir" fetch -q --depth 1 "${filter_args[@]}" origin "${revision:-$ref}"
+        git -C "$dir" -c advice.detachedHead=false checkout -q --force FETCH_HEAD
+        git -C "$dir" clean -q -f -d
     fi
     if (($#)); then
         git -C "$dir" sparse-checkout set "$@"
-    fi
-    verify_locked_revision "$(basename "$dir")"
-}
-
-# Branch heads move; a revision other than the one in sources.lock means the
-# headers may no longer match the pinned images, so stop unless told otherwise.
-verify_locked_revision() {
-    local name=$1 locked actual
-    locked=$(awk -v n="$name" '$1 == n {print $2}' "$LOCK_FILE")
-    actual=$(git -C "$AOSP_DIR/$name" rev-parse HEAD)
-    if [[ -n $locked && $locked != "$actual" && -z ${HWC_ALLOW_SOURCE_DRIFT:-} ]]; then
-        echo "$name is at $actual, sources.lock pins $locked (set HWC_ALLOW_SOURCE_DRIFT=1 to accept)" >&2
-        exit 1
     fi
 }
 
