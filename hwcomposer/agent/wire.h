@@ -38,8 +38,8 @@ struct Rect {
     int32_t bottom = 0;
     AGENT_WIRE_FIELDS(left, top, right, bottom)
 
-    int32_t width() const { return right - left; }
-    int32_t height() const { return bottom - top; }
+    int64_t width() const { return int64_t{right} - left; }
+    int64_t height() const { return int64_t{bottom} - top; }
     bool empty() const { return width() <= 0 || height() <= 0; }
 
     friend bool operator==(const Rect &a, const Rect &b) { return a.tie() == b.tie(); }

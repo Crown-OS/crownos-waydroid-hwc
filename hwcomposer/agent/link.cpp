@@ -5,6 +5,7 @@
 
 #include "agent/link.h"
 
+#include "agent/socket_io.h"
 #include "util/log.h"
 
 #include <algorithm>
@@ -22,7 +23,10 @@ namespace agent {
 namespace {
 
 constexpr size_t max_queued_bytes = 1 << 20;
-constexpr size_t read_chunk_bytes = 4096;
+/// Unparsed bytes kept from the agent: the largest record and the start of
+/// the next one. A full buffer always holds a whole record or a bad header,
+/// so the link reads again only after it handled what it holds.
+constexpr size_t max_received_bytes = 2 * (agent_wire::max_record_len + agent_wire::header_len);
 constexpr int safe_mode_check_ms = 1000;
 
 int connect_unix(const std::string &path) {
@@ -48,48 +52,6 @@ int remaining_ms(std::chrono::steady_clock::time_point deadline) {
     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
         deadline - std::chrono::steady_clock::now());
     return static_cast<int>(std::max<int64_t>(0, left.count()));
-}
-
-/// Appends what the socket has to `received`. False on EOF or a socket error.
-bool read_available(int socket_fd, std::vector<uint8_t> &received) {
-    uint8_t chunk[read_chunk_bytes];
-    while (true) {
-        const ssize_t count = recv(socket_fd, chunk, sizeof(chunk), MSG_DONTWAIT);
-        if (count > 0) {
-            received.insert(received.end(), chunk, chunk + count);
-            continue;
-        }
-        if (count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-            return true;
-        }
-        if (count < 0 && errno == EINTR) {
-            continue;
-        }
-        return false;
-    }
-}
-
-/// Writes as much of `bytes` as the socket takes and erases it. False on a
-/// socket error.
-bool write_available(int socket_fd, std::vector<uint8_t> &bytes) {
-    size_t written = 0;
-    while (written < bytes.size()) {
-        const ssize_t count = ::send(socket_fd, bytes.data() + written, bytes.size() - written,
-                                     MSG_DONTWAIT | MSG_NOSIGNAL);
-        if (count > 0) {
-            written += static_cast<size_t>(count);
-            continue;
-        }
-        if (count < 0 && errno == EINTR) {
-            continue;
-        }
-        if (count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-            break;
-        }
-        return false;
-    }
-    bytes.erase(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(written));
-    return true;
 }
 
 } // namespace
@@ -226,7 +188,7 @@ bool link::handshake(int socket_fd, std::vector<uint8_t> &received) {
         if (poll(fds, 2, timeout) < 0 && errno != EINTR) {
             return false;
         }
-        if ((fds[0].revents & POLLIN) && !read_available(socket_fd, received)) {
+        if ((fds[0].revents & POLLIN) && !read_available(socket_fd, received, max_received_bytes)) {
             return false;
         }
         if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL) && !(fds[0].revents & POLLIN)) {
@@ -305,7 +267,7 @@ link::session_end link::session(int socket_fd) {
             }
         }
         if (fds[0].revents & POLLIN) {
-            if (!read_available(socket_fd, received)) {
+            if (!read_available(socket_fd, received, max_received_bytes)) {
                 pump(received);
                 CROWN_LOGI("crown_agent closed the connection");
                 return session_end::closed;

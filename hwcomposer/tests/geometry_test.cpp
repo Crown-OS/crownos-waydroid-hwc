@@ -171,3 +171,34 @@ TEST(Geometry, BoundingBoxAndIntersection) {
     EXPECT_EQ(bounding_box({0, 0, 10, 10}, {5, 5, 20, 8}), (px_rect{0, 0, 20, 10}));
     EXPECT_TRUE(intersect({0, 0, 10, 10}, {10, 0, 20, 10}).empty());
 }
+
+TEST(Geometry, ExtremeEdgesGiveTheTrueSize) {
+    const px_rect widest{INT32_MIN, INT32_MIN, INT32_MAX, INT32_MAX};
+    EXPECT_EQ(widest.width(), int64_t{UINT32_MAX});
+    EXPECT_EQ(widest.height(), int64_t{UINT32_MAX});
+    EXPECT_FALSE(widest.empty());
+    EXPECT_TRUE((px_rect{INT32_MAX, 0, INT32_MIN, 10}).empty());
+}
+
+TEST(Geometry, SlotsMustLieInsideTheDisplay) {
+    const px_rect display{0, 0, 3840, 2160};
+    EXPECT_TRUE(contains(display, {0, 0, 3840, 2160}));
+    EXPECT_TRUE(contains(display, {1280, 0, 2560, 800}));
+    EXPECT_FALSE(contains(display, {-1, 0, 1280, 800}));
+    EXPECT_FALSE(contains(display, {0, 0, 3841, 800}));
+    EXPECT_FALSE(contains(display, {0, 2000, 1280, 2200}));
+    EXPECT_FALSE(contains(display, {INT32_MIN, 0, INT32_MAX, 800}));
+    EXPECT_FALSE(contains(display, {100, 100, 100, 800}));
+}
+
+TEST(Geometry, AFrameFarOutsideTheSlotIsClippedWithoutOverflow) {
+    const px_rect slot{0, 0, 1280, 800};
+    const px_rect frame{INT32_MIN, 0, INT32_MAX, 800};
+    const auto placed = place_in_slot(frame, full_buffer(1280, 800), slot, {1, 1});
+    ASSERT_TRUE(placed.visible);
+    EXPECT_EQ(placed.x, 0);
+    EXPECT_EQ(placed.width, 1280);
+    EXPECT_GE(placed.source.x, 0);
+    EXPECT_GE(placed.source.width, 1);
+    EXPECT_LE(placed.source.x + placed.source.width, fixed(1280));
+}

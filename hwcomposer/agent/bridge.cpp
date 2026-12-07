@@ -65,6 +65,13 @@ void agent_bridge::handle(const agent_wire::TaskInfo &info) {
 
 void agent_bridge::handle(const agent_wire::SlotApplied &applied) {
     const task::px_rect slot = to_px_rect(applied.slot);
+    const task::px_rect android_display{0, 0, display->atlas_width, display->atlas_height};
+    if (!task::contains(android_display, slot)) {
+        ALOGW("crown_agent applied slot [%d,%d %d,%d] of task %u outside the %dx%d display; ignoring it",
+              slot.left, slot.top, slot.right, slot.bottom, applied.task, display->atlas_width,
+              display->atlas_height);
+        return;
+    }
     {
         std::scoped_lock lock(display->windowsMutex);
         display->tasks.set_slot(applied.task, slot);

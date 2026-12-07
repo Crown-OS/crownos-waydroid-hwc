@@ -14,15 +14,16 @@
 
 namespace task {
 
-/// Integer rectangle in Android display pixels.
+/// Integer rectangle in Android display pixels. Width and height are 64-bit,
+/// so any pair of edges gives a correct value.
 struct px_rect {
     int32_t left = 0;
     int32_t top = 0;
     int32_t right = 0;
     int32_t bottom = 0;
 
-    int32_t width() const { return right - left; }
-    int32_t height() const { return bottom - top; }
+    int64_t width() const { return int64_t{right} - left; }
+    int64_t height() const { return int64_t{bottom} - top; }
     bool empty() const { return width() <= 0 || height() <= 0; }
     bool operator==(const px_rect &other) const {
         return left == other.left && top == other.top && right == other.right && bottom == other.bottom;
@@ -32,6 +33,8 @@ struct px_rect {
 
 px_rect intersect(const px_rect &a, const px_rect &b);
 px_rect bounding_box(const px_rect &a, const px_rect &b);
+/// True when `inner` is not empty and is fully inside `outer`.
+bool contains(const px_rect &outer, const px_rect &inner);
 
 /// Rectangle in buffer or surface coordinates, as HWC source crops are.
 struct float_rect {

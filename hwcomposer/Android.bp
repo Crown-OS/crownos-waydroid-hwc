@@ -54,6 +54,7 @@ cc_library_shared {
         "egl-tools.cpp",
         "agent/bridge.cpp",
         "agent/link.cpp",
+        "agent/socket_io.cpp",
         "agent/wire.cpp",
         "dmabuf/feedback_reader.cpp",
         "dmabuf/format_set.cpp",

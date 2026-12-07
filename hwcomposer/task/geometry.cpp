@@ -98,10 +98,10 @@ placement place(const px_rect &frame, const px_rect &visible, const buffer_view 
     const float_rect crop = crop_in_surface_space(buffer);
     const double crop_width = crop.right - crop.left;
     const double crop_height = crop.bottom - crop.top;
-    const double first_x = double(visible.left - frame.left) / frame.width();
-    const double last_x = double(visible.right - frame.left) / frame.width();
-    const double first_y = double(visible.top - frame.top) / frame.height();
-    const double last_y = double(visible.bottom - frame.top) / frame.height();
+    const double first_x = (double(visible.left) - frame.left) / frame.width();
+    const double last_x = (double(visible.right) - frame.left) / frame.width();
+    const double first_y = (double(visible.top) - frame.top) / frame.height();
+    const double last_y = (double(visible.bottom) - frame.top) / frame.height();
     const bool swapped = swaps_axes(buffer.transform);
     const double surface_width = swapped ? buffer.height : buffer.width;
     const double surface_height = swapped ? buffer.width : buffer.height;
@@ -139,6 +139,11 @@ px_rect bounding_box(const px_rect &a, const px_rect &b) {
     }
     return {std::min(a.left, b.left), std::min(a.top, b.top), std::max(a.right, b.right),
             std::max(a.bottom, b.bottom)};
+}
+
+bool contains(const px_rect &outer, const px_rect &inner) {
+    return !inner.empty() && inner.left >= outer.left && inner.top >= outer.top &&
+           inner.right <= outer.right && inner.bottom <= outer.bottom;
 }
 
 void input_mapping::to_android(double local_x, double local_y, int32_t &android_x,

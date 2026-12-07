@@ -282,3 +282,27 @@ TEST(AgentLink, AgentThatNeverAnswersIsLeft) {
     EXPECT_TRUE(agent.peer_closed());
     EXPECT_EQ(listener.connects, 0);
 }
+
+TEST(AgentLink, AFloodOfRecordsArrivesInOrder) {
+    fake_agent agent;
+    recording_listener listener;
+    agent::link link(config_for(agent), listener);
+    link.start();
+    agent.greet();
+    ASSERT_TRUE(listener.wait([&] { return listener.connects == 1; }));
+
+    const std::string label(60000, 'x');
+    constexpr uint32_t flood = 40;
+    std::thread writer([&] {
+        for (uint32_t task = 0; task < flood; ++task) {
+            agent.write_record(TaskInfo{task, "com.flood", label, 0, true, 0, 0});
+        }
+    });
+    const bool all_arrived = listener.wait([&] { return listener.records.size() == flood; });
+    writer.join();
+    ASSERT_TRUE(all_arrived);
+    for (uint32_t task = 0; task < flood; ++task) {
+        EXPECT_TRUE(same(listener.records[task], TaskInfo{task, "com.flood", label, 0, true, 0, 0}));
+    }
+    EXPECT_TRUE(link.connected());
+}
