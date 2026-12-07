@@ -45,6 +45,16 @@ class frame_sync {
     /// A fence that signals with the release point of the surface's last
     /// commit of `buffer_id`, or -1. Asking again for the same commit hands
     /// out the same fence.
+    ///
+    /// Known limit: vgem signals a fence by itself 10 s after it was made.
+    /// SurfaceFlinger releases a buffer with the fence of the last frame that
+    /// showed it, and an unchanged screen gets no new frames. Thus a buffer
+    /// that stays on screen for more than 10 s can go back to its app up to
+    /// one compositor frame before the compositor stops reading it. The app
+    /// must then dequeue exactly that buffer and draw into it in that frame,
+    /// so the worst result is one torn frame. A fix would have to request a
+    /// frame about every 9 s for each unchanged window and replace the watched
+    /// fence, which wakes SurfaceFlinger and the GPU while the screen is idle.
     int release_fence(surface_sync &surface, uint64_t buffer_id);
     /// The retire fence of `frame`, due at the latest at `deadline`; or -1.
     int retire_fence(uint64_t frame, clock::time_point deadline);
