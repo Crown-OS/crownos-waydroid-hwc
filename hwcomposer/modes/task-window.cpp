@@ -15,8 +15,10 @@
 #include <log/log.h>
 #include <sync/sync.h>
 
+#include <cerrno>
 #include <chrono>
 #include <climits>
+#include <cstring>
 #include <unordered_map>
 
 namespace {
@@ -34,6 +36,18 @@ void close_fence(int &fd) {
         close(fd);
         fd = -1;
     }
+}
+
+/// SurfaceFlinger cannot get a release fence that sync_merge could not
+/// merge, so the compositor must stop reading the framebuffer before
+/// SurfaceFlinger gets it back. vgem signals every release fence after
+/// 10 s at the latest, so the wait ends. Closes `release`.
+void wait_for_unmerged_release(int &release) {
+    ALOGW("cannot merge framebuffer release fences (%s); waiting for one on the CPU", strerror(errno));
+    if (sync_wait(release, -1) < 0) {
+        ALOGE("cannot wait for a framebuffer release fence: %s", strerror(errno));
+    }
+    close_fence(release);
 }
 
 task::px_rect frame_of(const hwc_layer_1 &layer) {
@@ -368,6 +382,10 @@ int task_window_mode::post_processing(waydroid_hwc_composer_device_1 *pdev, hwc_
                 continue;
             }
             const int both = sync_merge("task-framebuffer", merged, release);
+            if (both < 0) {
+                wait_for_unmerged_release(release);
+                continue;
+            }
             close(merged);
             close(release);
             merged = both;
