@@ -45,6 +45,33 @@ TEST(Scroll, ContinuousScrollingCarriesFractions) {
     EXPECT_EQ(axis.continuous(9.9), 0);
 }
 
+TEST(ScrollFrame, AStoppedAxisDropsOnlyItsOwnRemainder) {
+    scroll_frame frame;
+    frame.value(scroll_axis_id::vertical, 7);
+    frame.value(scroll_axis_id::horizontal, -6);
+    frame.stop(scroll_axis_id::vertical);
+    EXPECT_EQ(frame.finish(), (std::array<int32_t, 2>{0, 0}));
+
+    frame.value(scroll_axis_id::vertical, 4);
+    frame.value(scroll_axis_id::horizontal, -4);
+    EXPECT_EQ(frame.finish(), (std::array<int32_t, 2>{0, -1}));
+    EXPECT_EQ(frame.finish(), (std::array<int32_t, 2>{0, 0}));
+}
+
+TEST(ScrollFrame, SwitchingToWheelDropsFingerMotionAndCountsEachStepOnce) {
+    scroll_frame frame;
+    frame.value(scroll_axis_id::vertical, 8);
+    EXPECT_EQ(frame.finish()[0], 0);
+
+    frame.source_is_wheel(true);
+    frame.value120(scroll_axis_id::vertical, 60);
+    frame.value(scroll_axis_id::vertical, 10);
+    EXPECT_EQ(frame.finish()[0], 0);
+    frame.value120(scroll_axis_id::vertical, 60);
+    frame.value(scroll_axis_id::vertical, 10);
+    EXPECT_EQ(frame.finish()[0], 1);
+}
+
 TEST(Pen, FullRangeMapsOntoAndroidRange) {
     EXPECT_EQ(android_pressure(0), 0);
     EXPECT_EQ(android_pressure(1), 1);
